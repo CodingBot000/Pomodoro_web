@@ -1,9 +1,11 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useState } from 'react'
 import type { CSSProperties } from 'react'
-import { compareTasks, durationMs, kindLabels, remainingMs } from '../domain/pomodoro'
-import type { ActiveTimer, AppState, DisplayMode, Task, TimerKind } from '../domain/pomodoro'
-import { asset, Button, Field, Modal } from '../ui'
+import { durationMs, kindLabels } from '../domain/pomodoro'
+import type { ActiveTimer, AppState, DisplayMode, TimerKind } from '../domain/pomodoro'
+import { formatDurationLabel, formatTimerTime, primaryTimerAction, skipBreakAction, useTimerRemaining } from '../timerReadout'
+import { asset, Button } from '../ui'
 import type { Dispatch } from '../usePomodoro'
+import { CancelDialog, FocusTimeModePicker, TaskPicker } from './TimerControls'
 
 interface TimerProps {
   state: AppState
@@ -29,16 +31,13 @@ export function TimerScreen({
   const latest = state.history[0]
   const lastCompleted = !timer && cycle.awaiting && latest?.status === 'COMPLETED' ? latest : null
   const completion = lastCompleted?.kind === 'FOCUS' && kind !== 'FOCUS'
-    ? Math.floor(lastCompleted.activeMs / 60_000) + '분 집중했어요'
+    ? formatDurationLabel(lastCompleted.activeMs) + ' 집중했어요'
     : lastCompleted && lastCompleted.kind !== 'FOCUS' && kind === 'FOCUS' ? '휴식이 끝났어요' : null
 
   const controls = (
     <div className="timer-secondary">
       {kind !== 'FOCUS' ? (
-        <Button onClick={() => {
-          if (timer) void dispatch({ type: 'cancel', target: timer, taskId: selectedTask, reason: '휴식 건너뛰기' })
-          else void dispatch({ type: 'skipBreak', kind })
-        }}>휴식 건너뛰기</Button>
+        <Button onClick={() => void dispatch(skipBreakAction(timer, kind, selectedTask))}>휴식 건너뛰기</Button>
       ) : null}
       {timer ? <Button onClick={() => setCancelId(timer.id)}>취소</Button> : null}
     </div>
@@ -69,7 +68,11 @@ export function TimerScreen({
           <div className={`timer-notes timer-notes--${settings.displayMode.toLowerCase()}`}>
             <p className="cycle-note">이번 주기 {cycle.count} / {cycle.target || settings.cycleLength}</p>
             {!timer && kind === 'FOCUS' ? (
-              <TaskPicker tasks={state.tasks} selected={selectedTask} onSelect={selectTask} />
+              <>
+                <FocusTimeModePicker settings={settings}
+                  onSelect={(focusTimeMode) => void dispatch({ type: 'settings', change: { focusTimeMode } })} />
+                <TaskPicker tasks={state.tasks} selected={selectedTask} onSelect={selectTask} />
+              </>
             ) : null}
           </div>
         ) : null}
@@ -78,10 +81,7 @@ export function TimerScreen({
       </div>
 
       <div className="timer-actions">
-        <Button variant="filled" className="timer-primary" onClick={() => {
-          if (timer) void dispatch({ type: paused ? 'resume' : 'pause', target: timer, taskId: selectedTask })
-          else void dispatch({ type: 'start', kind, taskId: selectedTask })
-        }}>{primary}</Button>
+        <Button variant="filled" className="timer-primary" onClick={() => void dispatch(primaryTimerAction(timer, kind, selectedTask))}>{primary}</Button>
         {showControls
           ? <div className="timer-secondary-fixed">{controls}</div>
           : <div className="timer-action-space" aria-hidden="true" />}
@@ -96,82 +96,6 @@ export function TimerScreen({
   )
 }
 
-function CancelDialog({ onDismiss, onConfirm }: {
-  onDismiss: () => void
-  onConfirm: (reason: string) => Promise<void>
-}) {
-  const [reason, setReason] = useState('')
-  return (
-    <Modal title="타이머를 취소할까요?" onDismiss={onDismiss}>
-      <form onSubmit={(event) => {
-        event.preventDefault()
-        void onConfirm(reason)
-      }}>
-        <div className="modal-body">
-          <p>취소한 세션은 집중 통계에 포함되지 않습니다.</p>
-          <Field label="취소 이유 (선택)" value={reason} onChange={(event) => setReason(event.target.value)} maxLength={200} multiline rows={2} />
-        </div>
-        <div className="modal-actions">
-          <Button onClick={onDismiss}>계속하기</Button>
-          <Button type="submit">취소하기</Button>
-        </div>
-      </form>
-    </Modal>
-  )
-}
-
-function TaskPicker({ tasks, selected, onSelect }: {
-  tasks: Task[]
-  selected: string | null
-  onSelect: (id: string | null) => void
-}) {
-  const [open, setOpen] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
-  const trigger = useRef<HTMLButtonElement>(null)
-  const optionsId = useId()
-  const eligible = tasks.filter((task) => !task.archived && !task.done).sort(compareTasks)
-  const label = eligible.find((task) => task.id === selected)?.title ?? '할 일 선택'
-
-  useEffect(() => {
-    if (!open) return
-    const closeOutside = (event: PointerEvent) => {
-      if (!ref.current?.contains(event.target as Node)) setOpen(false)
-    }
-    document.addEventListener('pointerdown', closeOutside)
-    return () => document.removeEventListener('pointerdown', closeOutside)
-  }, [open])
-
-  function choose(id: string | null) {
-    onSelect(id)
-    setOpen(false)
-    trigger.current?.focus()
-  }
-
-  return (
-    <div className="task-picker" ref={ref}
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false)
-      }}
-      onKeyDown={(event) => {
-        if (open && event.key === 'Escape') {
-          event.stopPropagation()
-          setOpen(false)
-          trigger.current?.focus()
-        }
-      }}
-    >
-      <button className="button button--text task-picker-trigger" type="button" aria-expanded={open}
-        aria-controls={optionsId} ref={trigger} onClick={() => setOpen(!open)}>
-        {label}
-      </button>
-      <div id={optionsId} className="task-menu" role="group" aria-label="할 일 선택" hidden={!open}>
-        <button type="button" onClick={() => choose(null)}>선택 안 함</button>
-        {eligible.map((task) => <button type="button" key={task.id} onClick={() => choose(task.id)}>{task.title}</button>)}
-      </div>
-    </div>
-  )
-}
-
 function TimerFace({ mode, kind, duration, timer, visible, status, completion }: {
   mode: DisplayMode
   kind: TimerKind
@@ -181,22 +105,7 @@ function TimerFace({ mode, kind, duration, timer, visible, status, completion }:
   status: string
   completion: string | null
 }) {
-  const [now, setNow] = useState(Date.now)
-  useEffect(() => {
-    if (timer?.status !== 'RUNNING' || !visible) return
-    const running = timer
-    let timeout: number
-    function tick() {
-      const time = Date.now()
-      setNow(time)
-      const left = remainingMs(running, time)
-      if (left > 0) timeout = window.setTimeout(tick, left % 1_000 || 1_000)
-    }
-    tick()
-    return () => window.clearTimeout(timeout)
-  }, [timer, visible])
-
-  const left = timer ? remainingMs(timer, now) : duration
+  const left = useTimerRemaining(timer, duration, visible)
   const progress = (duration - left) / duration
   const state = kind === 'FOCUS' ? 'focus' : 'break'
   const label = kindLabels[kind]
@@ -259,13 +168,10 @@ function TimerFace({ mode, kind, duration, timer, visible, status, completion }:
 }
 
 function TimerDigits({ left }: { left: number }) {
-  const seconds = Math.ceil(left / 1_000)
-  const minutes = Math.floor(seconds / 60)
-  const remainder = seconds % 60
-  const time = `${String(minutes).padStart(2, '0')}:${String(remainder).padStart(2, '0')}`
+  const { text: time, minutes, seconds } = formatTimerTime(left)
   return (
     <div className="digits-frame">
-      <div className="timer-digits" role="timer" aria-label={`남은 시간 ${minutes}분 ${remainder}초`}
+      <div className="timer-digits" role="timer" aria-label={`남은 시간 ${minutes}분 ${seconds}초`}
         style={{ '--fit-size': `${100 / (0.64 * time.length)}cqi` } as CSSProperties}>
         {time}
       </div>

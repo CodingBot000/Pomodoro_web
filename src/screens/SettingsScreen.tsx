@@ -3,6 +3,7 @@ import { supportsSound, supportsVibration, supportsWakeLock } from '../browserEf
 import { validNumber } from '../domain/pomodoro'
 import type { DisplayMode, NumberSetting, Settings } from '../domain/pomodoro'
 import { Button, Field, Modal, Switch } from '../ui'
+import { FocusTimeModePicker } from './TimerControls'
 
 const modes: { id: DisplayMode; title: string; description: string }[] = [
   { id: 'WINDOW', title: '숲속 창가', description: '창가 풍경 아래 시간을 크게 표시해요.' },
@@ -11,7 +12,7 @@ const modes: { id: DisplayMode; title: string; description: string }[] = [
 ]
 
 const fields: { key: NumberSetting; label: string }[] = [
-  { key: 'focusMinutes', label: '집중 시간 (5–120분)' },
+  { key: 'focusMinutes', label: '일반 모드 집중 시간 (5–120분)' },
   { key: 'shortBreakMinutes', label: '짧은 휴식 (1–30분)' },
   { key: 'longBreakMinutes', label: '긴 휴식 (5–60분)' },
   { key: 'cycleLength', label: '긴 휴식 주기 (2–8회)' },
@@ -29,6 +30,7 @@ export function SettingsScreen({ saved, onChange }: { saved: Settings; onChange:
       <Button variant="outline" className="mode-button" onClick={() => setShowModes(true)}>화면 모드: {current.title}</Button>
       <hr />
       <h2>시간과 주기</h2>
+      <FocusTimeModePicker settings={saved} onSelect={(focusTimeMode) => onChange({ focusTimeMode })} />
       {fields.map(({ key, label }) => {
         const value = drafts[key] ?? String(saved[key])
         return <Field key={key} label={label} value={value} inputMode="numeric" invalid={!validNumber(key, Number(value))} onChange={(event) => {

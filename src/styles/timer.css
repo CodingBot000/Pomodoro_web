@@ -47,6 +47,27 @@
 .ring-art { width: 64px; height: 36px; margin-inline: auto; }
 .timer-notes, .timer-task { text-align: center; }
 .timer-notes--bookmark { text-align: left; }
+.focus-time-mode {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 10px;
+  max-width: 100%;
+  font-size: .875rem;
+}
+.focus-time-mode select {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 4px 8px;
+  border: 1px solid var(--outline);
+  border-radius: 8px;
+  background: var(--paper);
+  color: inherit;
+  font: inherit;
+}
+.timer-notes .focus-time-mode { margin-top: 4px; }
+.timer-notes--bookmark .focus-time-mode, .settings-screen .focus-time-mode { justify-content: start; }
 .cycle-note { margin-top: 10px; }
 .timer-task { padding-top: 8px; overflow-wrap: anywhere; }
 .task-picker { position: relative; display: inline-block; max-width: 100%; }

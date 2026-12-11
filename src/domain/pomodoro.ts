@@ -1,3 +1,5 @@
+import { defaultBattleRival, isBattleRivalId } from './battleRivals'
+import type { BattleRivalId } from './battleRivals'
 import { collectibles } from './collection'
 import type { CollectibleId } from './collection'
 import { dateKey } from './dates'
@@ -6,6 +8,18 @@ export const MINUTE = 60_000
 export const HISTORY_PAGE_SIZE = 50
 export type TimerKind = 'FOCUS' | 'SHORT_BREAK' | 'LONG_BREAK'
 export type DisplayMode = 'WINDOW' | 'BOOKMARK' | 'RING'
+
+export const focusTimeModes = [
+  { id: 'STANDARD', label: '일반 모드' },
+  { id: 'TEST', label: '테스트 모드' },
+] as const
+
+export type FocusTimeMode = (typeof focusTimeModes)[number]['id']
+export const defaultFocusTimeMode: FocusTimeMode = 'TEST'
+
+export function isFocusTimeMode(value: unknown): value is FocusTimeMode {
+  return focusTimeModes.some(({ id }) => id === value)
+}
 
 export const kindLabels: Record<TimerKind, string> = {
   FOCUS: '집중',
@@ -29,6 +43,8 @@ export interface Settings extends Record<NumberSetting, number> {
   vibration: boolean
   keepScreenOn: boolean
   displayMode: DisplayMode
+  focusTimeMode: FocusTimeMode
+  battleRival: BattleRivalId
 }
 
 const defaults: Settings = {
@@ -42,16 +58,17 @@ const defaults: Settings = {
   vibration: true,
   keepScreenOn: false,
   displayMode: 'WINDOW',
+  focusTimeMode: defaultFocusTimeMode,
+  battleRival: defaultBattleRival,
 }
 
-const durationFields = {
-  FOCUS: 'focusMinutes',
-  SHORT_BREAK: 'shortBreakMinutes',
-  LONG_BREAK: 'longBreakMinutes',
-} as const
+export function focusDurationMs(settings: Settings, mode = settings.focusTimeMode) {
+  return mode === 'TEST' ? 30_000 : settings.focusMinutes * MINUTE
+}
 
 export function durationMs(settings: Settings, kind: TimerKind) {
-  return settings[durationFields[kind]] * MINUTE
+  if (kind === 'FOCUS') return focusDurationMs(settings)
+  return (kind === 'SHORT_BREAK' ? settings.shortBreakMinutes : settings.longBreakMinutes) * MINUTE
 }
 
 export function validNumber(key: NumberSetting, value: number) {
@@ -83,6 +100,7 @@ interface Session {
   zoneIdAtStart: string
   taskId: string | null
   taskTitle: string | null
+  battleRival?: BattleRivalId
 }
 
 export interface ActiveTimer extends Session {
@@ -210,6 +228,7 @@ function startTimer(state: AppState, kind: TimerKind, taskId: string | null, { n
       zoneIdAtStart: zone,
       taskId: task?.id ?? null,
       taskTitle: task?.title ?? null,
+      battleRival: state.settings.battleRival,
       autoStartNext: kind === 'FOCUS' ? state.settings.autoStartBreak : state.settings.autoStartFocus,
       version: 1,
     },
@@ -241,9 +260,9 @@ function finishTimer(
 ): Mutation {
   const completed = status === 'COMPLETED'
   const finishedWallMs = completed ? timer.anchorWallMs + timer.plannedMs - timer.accumulatedMs : time.now
-  const { id, kind, startedWallMs, plannedMs, taskId, taskTitle, zoneIdAtStart } = timer
+  const { id, kind, startedWallMs, plannedMs, taskId, taskTitle, zoneIdAtStart, battleRival } = timer
   const record: SessionRecord = {
-    id, kind, startedWallMs, plannedMs, taskId, taskTitle, zoneIdAtStart, status, finishedWallMs,
+    id, kind, startedWallMs, plannedMs, taskId, taskTitle, zoneIdAtStart, battleRival, status, finishedWallMs,
     activeMs: completed ? plannedMs
       : status === 'INTERRUPTED' ? timer.accumulatedMs : plannedMs - remainingMs(timer, time.now),
     completionDate: completed ? dateKey(finishedWallMs, zoneIdAtStart) : null,
@@ -373,7 +392,8 @@ export function applyAction(state: AppState, action: Action, time: CommandTime):
     case 'settings': {
       const settings = { ...state.settings, ...action.change }
       const keys = Object.keys(settingLimits) as NumberSetting[]
-      return { state: keys.every((key) => validNumber(key, settings[key])) ? { ...state, settings } : state }
+      const valid = isFocusTimeMode(settings.focusTimeMode) && isBattleRivalId(settings.battleRival) && keys.every((key) => validNumber(key, settings[key]))
+      return { state: valid ? { ...state, settings } : state }
     }
     case 'saveTask':
     case 'toggleTask':

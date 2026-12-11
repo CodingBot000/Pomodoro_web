@@ -1,0 +1,284 @@
+.stage {
+  --action-width: min(91cqw, 85cqh);
+  --action-top: 37cqh;
+  --desk-width: max(106cqw, 93cqh);
+  --prop-base: calc(var(--action-top) + var(--action-width) * .62);
+  --actor-width: min(97cqw, 91cqh);
+  position: relative;
+  isolation: isolate;
+  container: scene / size;
+  overflow: hidden;
+  margin-inline: 5px;
+  border-radius: 19px;
+  background: #69401e;
+}
+
+.layer {
+  position: absolute;
+  max-width: none;
+  height: auto;
+  pointer-events: none;
+  user-select: none;
+}
+
+.background {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.roar {
+  bottom: 2%;
+  left: 50%;
+  width: min(97cqw, 78cqh);
+  translate: -50% 0;
+  transform-origin: center 90%;
+}
+
+.roar[data-ready='true'] {
+  animation: entranceRoar 870ms cubic-bezier(.22, .66, .25, 1) both;
+}
+
+.actor {
+  position: absolute;
+  width: var(--actor-width);
+  aspect-ratio: 1122 / 1402;
+  left: 1%;
+  top: 2%;
+}
+
+.body, .anxious {
+  inset: 0;
+  width: 100%;
+}
+
+.glasses {
+  left: 61%;
+  top: 34%;
+  width: 23.5%;
+  transform-origin: center;
+}
+
+.glasses[data-wear='true'] {
+  animation: putOnGlasses 710ms cubic-bezier(.21, .71, .34, 1) both;
+}
+
+.anxious {
+  --fidget: calc(1px + 3px * var(--pressure));
+  animation: anxiousGlance calc(1.15s - .57s * var(--pressure)) ease-in-out infinite;
+}
+
+.sweat {
+  left: 78%;
+  top: 14%;
+  width: 12%;
+  opacity: var(--pressure);
+  transform-origin: bottom left;
+  animation: sweat calc(2s - .85s * var(--pressure)) ease-in-out infinite;
+}
+
+.desk {
+  left: 50%;
+  top: calc(var(--prop-base) - var(--desk-width) * .12);
+  width: var(--desk-width);
+  translate: -50% 0;
+}
+
+.deadlineAction {
+  top: var(--action-top);
+  left: 50%;
+  width: var(--action-width);
+  translate: -50% 0;
+}
+
+.mug {
+  left: 6%;
+  top: var(--prop-base);
+  width: min(15cqw, 14cqh);
+  translate: 0 -100%;
+}
+
+.notebook {
+  left: 54%;
+  top: calc(var(--prop-base) + 4cqh);
+  width: min(66cqw, 62cqh);
+  translate: -50% -100%;
+  transform-origin: center bottom;
+  scale: 1 .76;
+}
+
+.pencil {
+  --stroke: calc(4px + 7px * var(--pressure));
+  top: calc(var(--prop-base) - 7.5cqh);
+  left: 47%;
+  width: min(34cqw, 32cqh);
+  translate: -91% -95%;
+  transform-origin: 12% 18%;
+  animation: writing calc(1.5s - .6s * var(--pressure)) ease-in-out infinite;
+}
+
+.stage[data-moving='false'] :is(.roar, .glasses, .anxious, .sweat, .pencil) {
+  animation-play-state: paused;
+}
+
+.victory {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.card {
+  left: 54%;
+  top: calc(var(--prop-base) + 1cqh);
+  width: min(56cqw, 52cqh);
+  translate: -50% -100%;
+  scale: 1 .56;
+  transform-origin: center bottom;
+}
+
+.ink {
+  left: 54%;
+  top: calc(var(--prop-base) - 12.2cqh);
+  width: min(27cqw, 25cqh);
+  translate: -50% -4%;
+  scale: 1 .65;
+  transform-origin: center top;
+}
+
+.stamp {
+  left: 54%;
+  top: calc(var(--prop-base) - 3.7cqh);
+  width: min(33cqw, 32cqh);
+  transform: translate(var(--stamp-x), -100%) translateY(-11cqh) rotate(10deg);
+  transform-origin: 76% 22%;
+}
+
+.victory[data-pending='true'] .ink { opacity: 0; }
+
+.victory[data-animate='true'] .stamp {
+  animation: stampPress var(--stamp-duration) cubic-bezier(.25, .75, .28, 1) both;
+}
+
+.victory[data-animate='true'] .ink {
+  animation: stampReveal var(--stamp-duration) linear both;
+}
+
+@keyframes entranceRoar {
+  0% { opacity: 0; transform: translate(-15%, 14%) scale(.73); }
+  35% { opacity: 1; transform: translate(1%, -3%) scale(1.08); }
+  53% { transform: translate(-2%, 1%) rotate(-3deg) scale(1.03); }
+  70% { transform: translate(2%, -1%) rotate(2deg) scale(1.02); }
+  100% { opacity: 1; transform: none; }
+}
+
+@keyframes putOnGlasses {
+  0% { opacity: 0; transform: translate(-43%, 105%) rotate(-24deg); }
+  43% { opacity: 1; transform: translate(-18%, 37%) rotate(-8deg); }
+  79% { opacity: 1; transform: translate(1%, -6%) rotate(2deg); }
+  100% { opacity: 1; transform: none; }
+}
+
+@keyframes writing {
+  0%, 100% { transform: translate(0, 0); }
+  20% { transform: translate(var(--stroke), -1px) rotate(-2deg); }
+  42% { transform: translate(1px, 2px); }
+  65% { transform: translate(calc(var(--stroke) * .85), 1px) rotate(-2deg); }
+  82% { transform: translate(0, -5px) rotate(-4deg); }
+}
+
+@keyframes anxiousGlance {
+  0%, 100% { transform: translateX(0); }
+  30% { transform: translate(var(--fidget), -1px) rotate(1deg); }
+  54% { transform: translate(-1px, 1px); }
+  73% { transform: translateX(calc(var(--fidget) * -.5)); }
+}
+
+@keyframes sweat {
+  0%, 100% { opacity: 0; transform: translate(-6%, 16%) scale(.85); }
+  28%, 66% { opacity: var(--pressure); transform: none; }
+  84% { opacity: 0; transform: translate(9%, -12%); }
+}
+
+@keyframes stampPress {
+  0% { transform: translate(var(--stamp-x), -100%) translateY(-13cqh) rotate(10deg); }
+  31% { transform: translate(var(--stamp-x), -100%) translateY(-16cqh) rotate(13deg); }
+  50%, 55% { transform: translate(var(--stamp-x), -100%) translateY(0) rotate(0); }
+  73% { transform: translate(var(--stamp-x), -100%) translateY(-13cqh) rotate(7deg); }
+  100% { transform: translate(var(--stamp-x), -100%) translateY(-11cqh) rotate(10deg); }
+}
+
+@keyframes stampReveal {
+  0%, 49% { opacity: 0; }
+  50%, 100% { opacity: 1; }
+}
+
+@media (max-height: 660px) {
+  .actor { left: 50%; translate: -50% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .roar[data-ready='true'], .glasses[data-wear='true'], .anxious, .sweat, .pencil,
+  .victory[data-animate='true'] :is(.stamp, .ink) { animation: none; }
+}
+
+.stage:not([data-rival='dragon']) .roar {
+  width: min(94cqw, 90cqh);
+  height: 94%;
+  object-fit: contain;
+  object-position: center bottom;
+}
+
+.stage:not([data-rival='dragon']) .actor {
+  left: 50%;
+  top: 0;
+  translate: -50% 0;
+  width: min(94cqw, 96cqh);
+  height: 97%;
+  aspect-ratio: auto;
+}
+
+.stage:not([data-rival='dragon']) .actor :is(.body, .anxious) {
+  height: 100%;
+  object-fit: contain;
+  object-position: center bottom;
+}
+
+.stage:not([data-rival='dragon']) .sweat { left: 78%; top: 13%; }
+
+.sharedNotebook {
+  left: 53%;
+  top: calc(var(--prop-base) + 1cqh);
+  width: min(64cqw, 64cqh);
+  height: min(21cqw, 22cqh);
+  translate: -50% -100%;
+  object-fit: contain;
+  object-position: center bottom;
+}
+
+.stage:not([data-rival='dragon']) .pencil {
+  top: calc(var(--prop-base) - 4cqh);
+  left: 48%;
+  width: min(31cqw, 31cqh);
+}
+
+.rivalFret {
+  left: 50%;
+  top: var(--prop-base);
+  width: min(86cqw, 85cqh);
+  height: min(42cqw, 42cqh);
+  translate: -50% -100%;
+  object-fit: contain;
+  object-position: center bottom;
+  transform-origin: center 75%;
+  animation: anxiousGlance calc(1.4s - .6s * var(--pressure)) ease-in-out infinite;
+  --fidget: calc(1px + 4px * var(--pressure));
+}
+
+.stage[data-rival='golem'] .rivalFret { height: min(28cqw, 29cqh); }
+
+.stage[data-moving='false'] .rivalFret { animation-play-state: paused; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rivalFret { animation: none; }
+}

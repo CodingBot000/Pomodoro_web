@@ -1,5 +1,6 @@
+import { defaultBattleRival, isBattleRivalId } from './domain/battleRivals'
 import { currentZone } from './domain/dates'
-import { applyAction, initialState } from './domain/pomodoro'
+import { applyAction, defaultFocusTimeMode, initialState, isFocusTimeMode } from './domain/pomodoro'
 import type { Action, AppState, Mutation } from './domain/pomodoro'
 
 const databaseName = 'pomodoro-web'
@@ -28,11 +29,20 @@ function openDatabase() {
   return connection
 }
 
+function restoreState(state: AppState | undefined): AppState {
+  if (!state) return initialState()
+  const settings = state.settings
+  const focusTimeMode = isFocusTimeMode(settings.focusTimeMode) ? settings.focusTimeMode : defaultFocusTimeMode
+  const battleRival = isBattleRivalId(settings.battleRival) ? settings.battleRival : defaultBattleRival
+  if (focusTimeMode === settings.focusTimeMode && battleRival === settings.battleRival) return state
+  return { ...state, settings: { ...settings, focusTimeMode, battleRival } }
+}
+
 export async function readState(): Promise<AppState> {
   const database = await openDatabase()
   return new Promise((resolve, reject) => {
     const request = database.transaction(table).objectStore(table).get(key)
-    request.onsuccess = () => resolve(request.result ?? initialState())
+    request.onsuccess = () => resolve(restoreState(request.result))
     request.onerror = () => reject(request.error)
   })
 }
@@ -50,7 +60,7 @@ export async function saveAction(action: Action): Promise<Mutation & { changed: 
 
     request.onsuccess = () => {
       try {
-        const previous: AppState = request.result ?? initialState()
+        const previous = restoreState(request.result)
         const mutation = applyAction(previous, action, {
           now: Date.now(),
           zone: currentZone(),

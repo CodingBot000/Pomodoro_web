@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { dateKey, dateStamp, offsetDate, weekStart } from '../domain/dates'
 import { HISTORY_PAGE_SIZE, kindLabels, MINUTE } from '../domain/pomodoro'
 import type { SessionRecord, Task } from '../domain/pomodoro'
+import { formatDurationLabel } from '../timerReadout'
 import { Button } from '../ui'
 
 const statusLabels = { COMPLETED: '완료', CANCELLED: '취소', INTERRUPTED: '중단' }
@@ -21,6 +22,7 @@ export function HistoryScreen({ history, tasks }: { history: SessionRecord[]; ta
       <div className="history-list">
         {entries.map(({ record, date }, index) => {
           const { zoneIdAtStart: zone, taskId } = record
+          const showSeconds = record.plannedMs < MINUTE
           return (
             <div key={record.id}>
               {date !== entries[index - 1]?.date ? <h2 className="history-date">{date}</h2> : null}
@@ -30,7 +32,7 @@ export function HistoryScreen({ history, tasks }: { history: SessionRecord[]; ta
                 <p>시작 {dateStamp(record.startedWallMs, zone)}</p>
                 <p>종료 {dateStamp(record.finishedWallMs, zone)}</p>
                 <p className="body-small">시간대 {zone}</p>
-                <p>진행 {minutes(record.activeMs)} / {minutes(record.plannedMs)}</p>
+                <p>진행 {formatDurationLabel(record.activeMs, showSeconds)} / {formatDurationLabel(record.plannedMs, showSeconds)}</p>
                 {record.cancellationReason ? <p>취소 이유: {record.cancellationReason}</p> : null}
               </article>
             </div>
@@ -52,7 +54,7 @@ interface Total {
 }
 
 const zero = { ms: 0, count: 0 }
-const totalLabel = ({ ms, count }: Total) => minutes(ms) + ' · ' + count + '회'
+const totalLabel = ({ ms, count }: Total) => formatDurationLabel(ms) + ' · ' + count + '회'
 
 function collectTotals(history: SessionRecord[], today: string) {
   const daily = new Map<string, Total>()
@@ -121,7 +123,7 @@ export function StatisticsScreen({ history, today }: { history: SessionRecord[];
           </div>
         ))}
       </div>
-      <p className="body-small">완료한 집중 세션만 집계하며, 분 미만은 버립니다. 완료 날짜는 세션을 시작한 시간대를 기준으로 합니다.</p>
+      <p className="body-small">완료한 집중 세션만 집계합니다. 일별 그래프는 분 단위입니다. 완료 날짜는 세션을 시작한 시간대를 기준으로 합니다.</p>
     </section>
   )
 }

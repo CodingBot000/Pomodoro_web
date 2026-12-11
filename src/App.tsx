@@ -1,4 +1,4 @@
-import { Activity, useEffect, useMemo, useState } from 'react'
+import { Activity, lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { prepareSound, useWakeLock } from './browserEffects'
 import type { AppState } from './domain/pomodoro'
 import { GalleryScreen, RewardDialog } from './screens/CollectionScreens'
@@ -10,6 +10,8 @@ import { asset, Button } from './ui'
 import { usePomodoro } from './usePomodoro'
 import type { Dispatch } from './usePomodoro'
 
+const FocusBattleScreen = lazy(() => import('./screens/FocusBattleScreen'))
+
 const tabs = [
   { route: 'timer', label: '타이머' },
   { route: 'tasks', label: '할 일' },
@@ -17,11 +19,11 @@ const tabs = [
   { route: 'stats', label: '통계' },
   { route: 'settings', label: '설정' },
 ] as const
-type Route = (typeof tabs)[number]['route'] | 'gallery'
+type Route = (typeof tabs)[number]['route'] | 'gallery' | 'battle'
 
 function readRoute(): Route {
   const hash = window.location.hash.slice(1)
-  if (hash === 'gallery') return 'gallery'
+  if (hash === 'gallery' || hash === 'battle') return hash
   return tabs.find((tab) => tab.route === hash)?.route ?? 'timer'
 }
 
@@ -100,17 +102,25 @@ function Pomodoro({ state, today, visible, dispatch: save, selectedTask, selectT
   const [focusScreen, setFocusScreen] = useState(false)
   const [selectedReward, setSelectedReward] = useState<string | null>(null)
   const [deferredRewards, setDeferredRewards] = useState<string[]>([])
+  const [presentedVictoryId, setPresentedVictoryId] = useState<string | null>(null)
   const focusMode = route === 'timer' && focusScreen
-  useWakeLock(focusMode && state.settings.keepScreenOn && state.timer !== null)
+  const battleMode = route === 'battle'
+  useWakeLock((focusMode || battleMode) && state.settings.keepScreenOn && state.timer !== null)
   const pending = useMemo(() => state.rewards.filter((item) => !item.acknowledged)
     .sort((a, b) => b.earnedAt - a.earnedAt || b.eventId.localeCompare(a.eventId)), [state.rewards])
   const nextReward = pending[0]?.eventId
   const reward = pending.find((item) => item.eventId === selectedReward)
+  const lastSession = state.history[0]
+  const kind = state.timer?.kind ?? state.cycle.kind
+  const battleVictory = battleMode && kind !== 'FOCUS' && lastSession?.kind === 'FOCUS' && lastSession.status === 'COMPLETED'
+    ? { sessionId: lastSession.id, pending: presentedVictoryId !== lastSession.id, visible: visible && !reward }
+    : null
+  const stampPending = battleVictory?.pending === true
 
   useEffect(() => {
-    if (!visible || !nextReward || deferredRewards.includes(nextReward)) return
+    if (!visible || !nextReward || stampPending || deferredRewards.includes(nextReward)) return
     setSelectedReward((current) => pending.some((item) => item.eventId === current) ? current : nextReward)
-  }, [deferredRewards, nextReward, pending, visible])
+  }, [deferredRewards, nextReward, pending, stampPending, visible])
 
   const dispatch: Dispatch = (action) => {
     if (((action.type === 'start' || action.type === 'resume') && state.settings.sound)
@@ -128,6 +138,14 @@ function Pomodoro({ state, today, visible, dispatch: save, selectedTask, selectT
       if (state.settings.sound && state.timer) prepareSound()
     }}>
       <main className="app-main">
+        {battleMode ? (
+          <Suspense fallback={<p className="loading-screen" role="status">불러오는 중…</p>}>
+            <FocusBattleScreen state={state} dispatch={dispatch} visible={visible}
+              selectedTask={selectedTask} selectTask={selectTask}
+              showReward={nextReward && !stampPending ? showReward : undefined}
+              victory={battleVictory} onVictoryPresented={setPresentedVictoryId} />
+          </Suspense>
+        ) : null}
         <Activity mode={route === 'timer' ? 'visible' : 'hidden'}>
           <TimerScreen state={state} dispatch={dispatch} visible={visible} focusMode={focusMode}
             toggleFocus={() => setFocusScreen(!focusScreen)} selectedTask={selectedTask}
@@ -154,7 +172,7 @@ function Pomodoro({ state, today, visible, dispatch: save, selectedTask, selectT
           }} />
         ) : null}
       </main>
-      {!focusMode ? <Navigation route={route} navigate={navigate} /> : null}
+      {!focusMode && !battleMode ? <Navigation route={route} navigate={navigate} /> : null}
       {error ? (
         <div className="snackbar" role="alert">
           <span>{error}</span>
